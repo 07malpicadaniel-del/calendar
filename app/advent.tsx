@@ -1,0 +1,358 @@
+"use client";
+
+import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
+import type { Calendar, Gift, Scene } from "../lib/types";
+
+const CLAIMS = "adviento-2026-reclamos";
+const ornaments = ["✦", "❋", "✷", "❄", "✧"];
+
+const scenes: Record<Scene, { icon: string; heading: string; action: string }> = {
+  pajamas: { icon: "☾", heading: "Una noche acogedora", action: "Levantar la manta" },
+  zelda: { icon: "🍲", heading: "Junto a la fogata", action: "Abrir el recetario" },
+  pokemon: { icon: "✦", heading: "Un sobre misterioso", action: "Abrir el sobre" },
+  boots: { icon: "👣", heading: "Sigue las huellas", action: "Llegar a la caja" },
+  makeup: { icon: "✧", heading: "El estuche de Navidad", action: "Abrir el estuche" },
+  parcel: { icon: "✦", heading: "Una sorpresa escondida", action: "Ver la pista" },
+};
+
+function readClaims(): number[] {
+  try {
+    const saved: unknown = JSON.parse(localStorage.getItem(CLAIMS) ?? "[]");
+    if (Array.isArray(saved)) return saved.filter((day) => Number.isInteger(day) && day >= 1 && day <= 25);
+  } catch {
+    // The calendar also works when storage is unavailable.
+  }
+  return [];
+}
+
+function countdown(milliseconds: number) {
+  const seconds = Math.max(0, Math.ceil(milliseconds / 1000));
+  const clock = [Math.floor(seconds / 3600) % 24, Math.floor(seconds / 60) % 60, seconds % 60]
+    .map((value) => String(value).padStart(2, "0")).join(":");
+  const days = Math.floor(seconds / 86_400);
+  return days ? `${days} d · ${clock}` : clock;
+}
+
+function Quiz({ questions }: { questions: Extract<Gift, { kind: "quiz" }>["questions"] }) {
+  const [answers, setAnswers] = useState<string[]>([]);
+  const [submitted, setSubmitted] = useState(false);
+  return (
+    <form className="quiz" onSubmit={(event) => { event.preventDefault(); setSubmitted(true); }}>
+      {questions.map(({ prompt, answer }, index) => (
+        <div key={prompt}>
+          <label htmlFor={`answer-${index}`}>{prompt}</label>
+          <input id={`answer-${index}`} value={answers[index] ?? ""} required disabled={submitted}
+            onChange={(event) => {
+              const value = event.target.value;
+              setAnswers((current) => {
+                const next = [...current];
+                next[index] = value;
+                return next;
+              });
+            }} />
+          {submitted && <p className="quiz-answer">Respuesta · {answer}</p>}
+        </div>
+      ))}
+      {!submitted && <button type="submit" className="button secondary">Ver las respuestas</button>}
+    </form>
+  );
+}
+
+function GiftContent({ gift, day }: { gift: Gift; day: number }) {
+  switch (gift.kind) {
+    case "photo":
+      return <figure className="photo"><img src={`/api/gifts/${day}?foto=1`} alt={gift.alt} /></figure>;
+    case "music":
+      return <>
+        {gift.text && <p className="gift-text">{gift.text}</p>}
+        {gift.link && <a className="button secondary" href={gift.link} target="_blank" rel="noreferrer">Escuchar en Spotify</a>}
+      </>;
+    case "quiz":
+      return <Quiz questions={gift.questions} />;
+    case "voucher":
+      return <div className="voucher"><span aria-hidden="true">✦</span><p>{gift.text}</p></div>;
+    default:
+      return <p className="gift-text">{gift.text}</p>;
+  }
+}
+
+function GiftDialog({ day, claimed, onClose, onClaim, onUnauthorized }: {
+  day: number;
+  claimed: boolean;
+  onClose: () => void;
+  onClaim: (day: number) => void;
+  onUnauthorized: () => void;
+}) {
+  const dialog = useRef<HTMLDialogElement>(null);
+  const title = useRef<HTMLHeadingElement>(null);
+  const [gift, setGift] = useState<Gift | null>(null);
+  const [error, setError] = useState("");
+  const [attempt, setAttempt] = useState(0);
+  const [revealed, setRevealed] = useState(false);
+  const scene = gift?.kind === "gift" ? scenes[gift.scene] : null;
+
+  useEffect(() => {
+    const modal = dialog.current;
+    modal?.showModal();
+    return () => modal?.close();
+  }, []);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    async function load() {
+      try {
+        const response = await fetch(`/api/gifts/${day}`, { cache: "no-store", signal: controller.signal });
+        if (response.status === 401) {
+          onUnauthorized();
+          return;
+        }
+        if (!response.ok) {
+          const data = await response.json().catch(() => ({}));
+          throw new Error(data.error || "No pudimos abrir el regalo.");
+        }
+        setGift(await response.json());
+      } catch (cause) {
+        if (!controller.signal.aborted) {
+          setError(cause instanceof Error ? cause.message : "No pudimos abrir el regalo.");
+        }
+      }
+    }
+    void load();
+    return () => controller.abort();
+  }, [day, attempt, onUnauthorized]);
+
+  useEffect(() => {
+    if (revealed) title.current?.focus();
+  }, [revealed]);
+
+  return (
+    <dialog ref={dialog} aria-labelledby="gift-title"
+      className={`gift-dialog ${gift?.kind === "gift" ? "scene " + gift.scene : ""} ${revealed ? "revealed" : ""}`}
+      onCancel={(event) => { event.preventDefault(); onClose(); }}>
+      <div className="dialog-inner">
+        <button type="button" className="close-button" aria-label="Volver al calendario" onClick={onClose}>×</button>
+        <div className="gift-card">
+          {scene && <div className="scene-art" aria-hidden="true"><span>{scene.icon}</span></div>}
+          <p className="eyebrow">{day} de diciembre</p>
+          <h2 id="gift-title" ref={title} tabIndex={-1}>
+            {gift ? (scene && !revealed ? scene.heading : gift.title) : "Tu regalo"}
+          </h2>
+          {!gift && !error && <p role="status">Buscando tu sorpresa…</p>}
+          {error && <>
+            <p role="alert">{error}</p>
+            <button className="button secondary" onClick={() => { setError(""); setAttempt(attempt + 1); }}>Reintentar</button>
+          </>}
+          {gift && scene && !revealed &&
+            <button className="button" onClick={() => setRevealed(true)}>{scene.action}</button>}
+          {gift && (!scene || revealed) && <>
+            <GiftContent gift={gift} day={day} />
+            <div className="claim-row">
+              <button className="button" disabled={claimed} onClick={() => onClaim(day)}>
+                {claimed ? "✓ Reclamado" : "Reclamar regalo"}
+              </button>
+              {claimed && <span role="status" className="sr-only">Regalo reclamado</span>}
+            </div>
+          </>}
+        </div>
+      </div>
+    </dialog>
+  );
+}
+
+export function Advent() {
+  const [access, setAccess] = useState<"loading" | "locked" | "open">("loading");
+  const [calendar, setCalendar] = useState<Calendar | null>(null);
+  const [remaining, setRemaining] = useState<number | null>(null);
+  const [statusError, setStatusError] = useState("");
+  const [inviteError, setInviteError] = useState("");
+  const [submitting, setSubmitting] = useState(false);
+  const [claims, setClaims] = useState<number[]>([]);
+  const [storageError, setStorageError] = useState("");
+  const [selected, setSelected] = useState<number | null>(null);
+  const sample = useRef(0);
+  const request = useRef<AbortController | null>(null);
+  const refreshTimer = useRef<number | undefined>(undefined);
+  const trigger = useRef<HTMLButtonElement>(null);
+
+  const showInvite = useCallback(() => {
+    window.clearTimeout(refreshTimer.current);
+    setSelected(null);
+    setCalendar(null);
+    setStatusError("");
+    setAccess("locked");
+  }, []);
+
+  const refresh = useCallback(async function refreshStatus() {
+    window.clearTimeout(refreshTimer.current);
+    request.current?.abort();
+    const controller = new AbortController();
+    request.current = controller;
+    try {
+      const response = await fetch("/api/calendar", { cache: "no-store", signal: controller.signal });
+      if (response.status === 401) {
+        showInvite();
+        return;
+      }
+      if (!response.ok) throw new Error("Estado del calendario no disponible");
+      const result: Calendar = await response.json();
+      if (controller.signal.aborted) return;
+      sample.current = performance.now();
+      setAccess("open");
+      setCalendar(result);
+      setStatusError("");
+      setRemaining(result.nextUnlock === null ? null : result.nextUnlock - result.serverNow);
+      if (result.nextUnlock !== null) {
+        refreshTimer.current = window.setTimeout(refreshStatus, Math.min(result.nextUnlock - result.serverNow + 100, 2_147_483_647));
+      }
+    } catch {
+      if (controller.signal.aborted) return;
+      setStatusError("No pudimos conectar con el calendario.");
+      refreshTimer.current = window.setTimeout(refreshStatus, 15000);
+    }
+  }, [showInvite]);
+
+  useEffect(() => {
+    void refresh();
+    setClaims(readClaims());
+    const syncClaims = (event: StorageEvent) => {
+      if (event.key === CLAIMS || event.key === null) setClaims(readClaims());
+    };
+    window.addEventListener("storage", syncClaims);
+    return () => {
+      request.current?.abort();
+      window.clearTimeout(refreshTimer.current);
+      window.removeEventListener("storage", syncClaims);
+    };
+  }, [refresh]);
+
+  useEffect(() => {
+    if (access !== "open") return;
+    const resume = () => { if (!document.hidden) void refresh(); };
+    document.addEventListener("visibilitychange", resume);
+    window.addEventListener("pageshow", resume);
+    return () => {
+      document.removeEventListener("visibilitychange", resume);
+      window.removeEventListener("pageshow", resume);
+    };
+  }, [access, refresh]);
+
+  useEffect(() => {
+    if (calendar?.nextUnlock == null) return;
+    const unlock = calendar.nextUnlock;
+    const interval = window.setInterval(() => {
+      setRemaining(unlock - calendar.serverNow - (performance.now() - sample.current));
+    }, 250);
+    return () => window.clearInterval(interval);
+  }, [calendar]);
+
+  async function enter(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setSubmitting(true);
+    setInviteError("");
+    const code = new FormData(event.currentTarget).get("code");
+    try {
+      const response = await fetch("/api/access", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ code }),
+      });
+      if (!response.ok) {
+        const data = await response.json();
+        setInviteError(data.error);
+        return;
+      }
+      await refresh();
+    } catch {
+      setInviteError("No pudimos conectar. Inténtalo otra vez.");
+    } finally {
+      setSubmitting(false);
+    }
+  }
+
+  function claim(day: number) {
+    const next = [...new Set([...claims, ...readClaims(), day])];
+    setClaims(next);
+    try {
+      localStorage.setItem(CLAIMS, JSON.stringify(next));
+      setStorageError("");
+    } catch {
+      setStorageError("El navegador no pudo guardar tu progreso. Se conservará mientras esta pestaña siga abierta.");
+    }
+  }
+
+  function closeGift() {
+    setSelected(null);
+    window.requestAnimationFrame(() => trigger.current?.focus());
+  }
+
+  return (
+    <main className={`site ${access === "open" ? "" : "invite-site"}`}>
+      <header className="masthead">
+        <span className="wordmark"><span className="emblem" aria-hidden="true">✷</span> Diciembre contigo</span>
+        <span className="date-mark">1–25 DIC · 2026</span>
+      </header>
+      <section className="hero" aria-labelledby="hero-title">
+        <div className="hero-copy">
+          <p className="eyebrow"><span aria-hidden="true">✦</span> Calendario de Adviento</p>
+          <h1 id="hero-title">Diciembre<br /><em>contigo</em></h1>
+          <p className="hero-description">Veinticinco sorpresas, una para cada día hasta Navidad.</p>
+        </div>
+        <div className="hero-art" aria-hidden="true" />
+      </section>
+      {access !== "open" &&
+        <section className="invite" aria-labelledby="invite-title">
+          {access === "locked" ? <>
+            <h2 id="invite-title">Una invitación para ti</h2>
+            <form onSubmit={enter}>
+              <label htmlFor="access-code">Código de invitación</label>
+              <div className="invite-controls">
+                <input id="access-code" name="code" type="password" autoComplete="current-password" required maxLength={128} />
+                <button className="button" disabled={submitting}>{submitting ? "Abriendo…" : "Entrar"}</button>
+              </div>
+              {inviteError && <p className="message" role="alert">{inviteError}</p>}
+            </form>
+          </> : <p role="status">Preparando tu calendario…</p>}
+          {statusError && <p className="message" role="alert">{statusError} <button className="text-button" onClick={refresh}>Reintentar</button></p>}
+        </section>}
+      {calendar && access === "open" &&
+        <section className="calendar" aria-labelledby="calendar-title">
+          <div className="calendar-heading">
+            <div>
+              <h2 id="calendar-title">Abre un regalo</h2>
+              <p>{claims.filter((day) => day <= calendar.availableDays).length} de {calendar.days} reclamados</p>
+            </div>
+            <div className="clock">
+              {remaining === null ? <strong>¡Feliz Navidad!</strong> : <>
+                <span>Día {calendar.availableDays + 1} · {remaining <= 0 ? "Abriendo…" : "Se abre en"}</span>
+                <strong aria-label={remaining <= 0 ? "Actualizando" : undefined}>{countdown(remaining)}</strong>
+              </>}
+            </div>
+          </div>
+          {statusError && <p className="message" role="alert">{statusError} <button className="text-button" onClick={refresh}>Reintentar</button></p>}
+          {storageError && <p className="message" role="status">{storageError}</p>}
+          <ol className="gift-grid">
+            {Array.from({ length: calendar.days }, (_, index) => {
+              const day = index + 1;
+              const available = day <= calendar.availableDays;
+              const claimed = available && claims.includes(day);
+              const state = claimed ? "Reclamado" : available ? "Disponible" : "Bloqueado";
+              return (
+                <li key={day}>
+                  <button type="button" className={`tile ${claimed ? "claimed" : available ? "available" : "locked"} ${day === 25 ? "final-day" : ""}`}
+                    disabled={!available} aria-label={`${day} de diciembre, ${state}`}
+                    onClick={(event) => { trigger.current = event.currentTarget; setSelected(day); }}>
+                    <span className="tile-symbol" aria-hidden="true">{claimed ? "✓" : ornaments[index % ornaments.length]}</span>
+                    <span className="tile-day">{String(day).padStart(2, "0")}</span>
+                    <span className="tile-state">{state}</span>
+                  </button>
+                </li>
+              );
+            })}
+          </ol>
+          <p className="timezone">Cada regalo se abre al mediodía, hora de Ciudad de México.</p>
+        </section>}
+      {selected !== null && <GiftDialog key={selected} day={selected} claimed={claims.includes(selected)}
+        onClose={closeGift} onClaim={claim} onUnauthorized={showInvite} />}
+    </main>
+  );
+}

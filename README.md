@@ -1,0 +1,24 @@
+# Diciembre contigo
+
+Calendario de Adviento para una invitada. Cada casilla se desbloquea a las 12:00 p. m. de Ciudad de México, del 1 al 25 de diciembre de 2026.
+
+## Desarrollo local
+
+Requiere Node.js 24 y npm. Crea `.env.local` a partir de `.env.example` si todavía no existe. Usa dos valores aleatorios e independientes. `ADVENT_ACCESS_CODE` es el código que compartirás junto con la URL, y `ADVENT_SESSION_SECRET` se queda en el servidor. Puedes generar cada valor con `openssl rand -hex 24`.
+
+```sh
+npm ci
+npm run dev
+```
+
+Abre http://localhost:3000. El reloj del servidor rige incluso en desarrollo.
+
+## Vercel
+
+Importa el proyecto desde un repositorio privado con el preset Next.js y Node.js 24. Configura ambas variables de entorno para Production y, si quieres probar un despliegue previo, también para Preview. Despliega y comparte la URL y el código de invitación. La carpeta `content` contiene material personal y se distribuye solo en el servidor de la aplicación. Conserva el repositorio como privado.
+
+Usa `npm run build` para verificar una compilación antes del despliegue. El estado de los reclamos vive en el navegador de la persona invitada.
+
+## Editar regalos
+
+`content/gifts.json` contiene los 25 regalos en orden. Las cuatro imágenes se sirven desde `content/cN.jpeg` mediante la misma comprobación de acceso y horario que el texto.

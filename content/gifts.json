@@ -1,0 +1,148 @@
+[
+  {
+    "kind": "photo",
+    "title": "El mensaje que empezó todo",
+    "alt": "Captura de nuestro primer mensaje"
+  },
+  {
+    "kind": "music",
+    "title": "Una canción para ti",
+    "text": "I’ll Try Anything Once (“You Only Live Once” demo) · The Strokes"
+  },
+  {
+    "kind": "photo",
+    "title": "Un recuerdo nuestro",
+    "alt": "Una foto de nosotros"
+  },
+  {
+    "kind": "voucher",
+    "title": "Noche de pelis",
+    "text": "Vale por una noche de películas."
+  },
+  {
+    "kind": "gift",
+    "title": "Un pijama para ti",
+    "text": "Busca debajo de la cama de Paula.",
+    "scene": "pajamas"
+  },
+  {
+    "kind": "gift",
+    "title": "Un regalo extra",
+    "text": "Busca en la alacena.",
+    "scene": "parcel"
+  },
+  {
+    "kind": "gift",
+    "title": "Una caja con papelitos",
+    "text": "Busca una caja con papelitos en tu cuarto.",
+    "scene": "parcel"
+  },
+  {
+    "kind": "voucher",
+    "title": "Tu postre favorito",
+    "text": "Vale por tu postre favorito."
+  },
+  {
+    "kind": "note",
+    "title": "Un momento contigo",
+    "text": "Recuerdas la vez que estábamos los 2 juntos bañandonos en una tina y sonó esa canción que nos gusta a ambos? Comenzaste a llorar y yo seque tus lágrimas mientras te besaba."
+  },
+  {
+    "kind": "photo",
+    "title": "Otra foto de nosotros",
+    "alt": "Una foto de nosotros"
+  },
+  {
+    "kind": "voucher",
+    "title": "Cocinar juntos",
+    "text": "Vale por cocinar juntos."
+  },
+  {
+    "kind": "gift",
+    "title": "Libro de recetas de Zelda",
+    "text": "Busca en algún lugar de la cocina.",
+    "scene": "zelda"
+  },
+  {
+    "kind": "music",
+    "title": "Una playlist para nosotros",
+    "link": "https://open.spotify.com/playlist/0sOCPLQyRuo2LGYexgFfGu?si=uSdjv2xCQc23uCDX4rFeYg&utm_source=copy-link&pi=EBJSVbFiS4WyU&sci=spotify%3Acard-config%3A2tXArHJJ7677Ox8YelFx52"
+  },
+  {
+    "kind": "voucher",
+    "title": "Una comida hecha por mí",
+    "text": "Vale por una comida hecha por mí."
+  },
+  {
+    "kind": "photo",
+    "title": "Una foto para recordar",
+    "alt": "Una foto de nosotros"
+  },
+  {
+    "kind": "quiz",
+    "title": "¿Cuánto te acuerdas de nosotros?",
+    "questions": [
+      {
+        "prompt": "¿Qué día comenzamos a hablar?",
+        "answer": "27 de mayo"
+      },
+      {
+        "prompt": "¿Qué día fue nuestra primera cita?",
+        "answer": "11 de julio"
+      },
+      {
+        "prompt": "¿Cuál fue el primer regalo que te di?",
+        "answer": "Un LEGO de orquídeas"
+      }
+    ]
+  },
+  {
+    "kind": "voucher",
+    "title": "Tú eliges el plan",
+    "text": "Vale por una tarde con el plan que tú elijas."
+  },
+  {
+    "kind": "voucher",
+    "title": "Abrir un sobre juntos",
+    "text": "Vale por abrir juntos un sobre de cartas Pokémon."
+  },
+  {
+    "kind": "gift",
+    "title": "Una caja de sobres Pokémon",
+    "text": "Busca en el cuarto de Michelle.",
+    "scene": "pokemon"
+  },
+  {
+    "kind": "gift",
+    "title": "Nuestras fotos impresas",
+    "text": "Busca las fotos en la sala.",
+    "scene": "parcel"
+  },
+  {
+    "kind": "voucher",
+    "title": "Un masaje",
+    "text": "Vale por un masaje."
+  },
+  {
+    "kind": "voucher",
+    "title": "Un paseo juntos",
+    "text": "Vale por un paseo juntos."
+  },
+  {
+    "kind": "note",
+    "title": "Una carta antes de Navidad",
+    "text": "Quisiera poder ver el mundo como tú, quisiera poder tener esa energía y esa sonrisa que tú muestras todo el tiempo, te amo muchísimo, espero que está sea solo 1 de muchas navidades en las que este contigo."
+  },
+  {
+    "kind": "gift",
+    "title": "Unas botas para ti",
+    "text": "Busca en el cuarto de tus papás.",
+    "scene": "boots"
+  },
+  {
+    "kind": "gift",
+    "title": "Una caja de maquillaje",
+    "text": "Busca tu regalo con Daniela.",
+    "scene": "makeup"
+  }
+]
