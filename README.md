@@ -15,7 +15,7 @@ Abre http://localhost:3000. El reloj del servidor rige incluso en desarrollo.
 
 ## Vista previa
 
-Configura `ADVENT_PREVIEW_CODE` con un código distinto al de invitación. Introdúcelo en el mismo formulario para abrir la vista previa con las 25 casillas disponibles. Sus aperturas no afectan el progreso de la invitada. Usa «Salir de la vista previa» para volver a la pantalla de acceso.
+Configura `ADVENT_PREVIEW_CODE` con un código distinto al de invitación. Introdúcelo en el mismo formulario para abrir la vista previa con las 25 casillas disponibles. En la vista previa puedes reclamar cualquier regalo y volverlo a abrir para revisar su aspecto. Los reclamos de prueba se guardan en el navegador de forma independiente del progreso de la invitada. Usa «Volver al inicio» desde cualquiera de los modos para cerrar la sesión e introducir otro código.
 
 ## Vercel
 

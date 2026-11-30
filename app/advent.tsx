@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState, type FormEvent } from "react"
 import type { Calendar, Gift, Scene } from "../lib/types";
 
 const CLAIMS = "adviento-2026-reclamos";
+const PREVIEW_CLAIMS = "adviento-2026-reclamos-prueba";
 const ornaments = ["✦", "❋", "✷", "❄", "✧"];
 
 const scenes: Record<Scene, { icon: string; heading: string; action: string }> = {
@@ -15,9 +16,9 @@ const scenes: Record<Scene, { icon: string; heading: string; action: string }> =
   parcel: { icon: "✦", heading: "Una sorpresa escondida", action: "Ver la pista" },
 };
 
-function readClaims(): number[] {
+function readClaims(key: string): number[] {
   try {
-    const saved: unknown = JSON.parse(localStorage.getItem(CLAIMS) ?? "[]");
+    const saved: unknown = JSON.parse(localStorage.getItem(key) ?? "[]");
     if (Array.isArray(saved)) return saved.filter((day) => Number.isInteger(day) && day >= 1 && day <= 25);
   } catch {
     // The calendar also works when storage is unavailable.
@@ -80,7 +81,7 @@ function GiftDialog({ day, claimed, onClose, onClaim, onUnauthorized }: {
   day: number;
   claimed: boolean;
   onClose: () => void;
-  onClaim?: (day: number) => void;
+  onClaim: (day: number) => void;
   onUnauthorized: () => void;
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
@@ -146,12 +147,12 @@ function GiftDialog({ day, claimed, onClose, onClaim, onUnauthorized }: {
             <button className="button" onClick={() => setRevealed(true)}>{scene.action}</button>}
           {gift && (!scene || revealed) && <>
             <GiftContent gift={gift} day={day} />
-            {onClaim && <div className="claim-row">
+            <div className="claim-row">
               <button className="button" disabled={claimed} onClick={() => onClaim(day)}>
                 {claimed ? "✓ Reclamado" : "Reclamar regalo"}
               </button>
               {claimed && <span role="status" className="sr-only">Regalo reclamado</span>}
-            </div>}
+            </div>
           </>}
         </div>
       </div>
@@ -167,7 +168,9 @@ export function Advent() {
   const [inviteError, setInviteError] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const [leaving, setLeaving] = useState(false);
-  const [claims, setClaims] = useState<number[]>([]);
+  const [guestClaims, setGuestClaims] = useState<number[]>([]);
+  const [previewClaims, setPreviewClaims] = useState<number[]>([]);
+  const claims = calendar?.preview ? previewClaims : guestClaims;
   const [storageError, setStorageError] = useState("");
   const [selected, setSelected] = useState<number | null>(null);
   const sample = useRef(0);
@@ -181,6 +184,8 @@ export function Advent() {
     setSelected(null);
     setCalendar(null);
     setStatusError("");
+    setInviteError("");
+    setStorageError("");
     setAccess("locked");
   }, []);
 
@@ -215,9 +220,12 @@ export function Advent() {
 
   useEffect(() => {
     void refresh();
-    setClaims(readClaims());
+    setGuestClaims(readClaims(CLAIMS));
+    setPreviewClaims(readClaims(PREVIEW_CLAIMS));
     const syncClaims = (event: StorageEvent) => {
-      if (event.key === CLAIMS || event.key === null) setClaims(readClaims());
+      if (event.storageArea !== window.localStorage) return;
+      if (event.key === CLAIMS || event.key === null) setGuestClaims(readClaims(CLAIMS));
+      if (event.key === PREVIEW_CLAIMS || event.key === null) setPreviewClaims(readClaims(PREVIEW_CLAIMS));
     };
     window.addEventListener("storage", syncClaims);
     return () => {
@@ -271,7 +279,7 @@ export function Advent() {
     }
   }
 
-  async function leavePreview() {
+  async function returnToStart() {
     setLeaving(true);
     try {
       const response = await fetch("/api/access", { method: "DELETE" });
@@ -279,17 +287,20 @@ export function Advent() {
       showInvite();
       window.requestAnimationFrame(() => document.getElementById("access-code")?.focus());
     } catch {
-      setStatusError("No pudimos cerrar la vista previa. Inténtalo otra vez.");
+      setStatusError("No pudimos cerrar la sesión. Inténtalo otra vez.");
     } finally {
       setLeaving(false);
     }
   }
 
   function claim(day: number) {
-    const next = [...new Set([...claims, ...readClaims(), day])];
+    if (!calendar || day > calendar.availableDays) return;
+    const key = calendar.preview ? PREVIEW_CLAIMS : CLAIMS;
+    const next = [...new Set([...claims, ...readClaims(key), day])];
+    const setClaims = calendar.preview ? setPreviewClaims : setGuestClaims;
     setClaims(next);
     try {
-      localStorage.setItem(CLAIMS, JSON.stringify(next));
+      localStorage.setItem(key, JSON.stringify(next));
       setStorageError("");
     } catch {
       setStorageError("El navegador no pudo guardar tu progreso. Se conservará mientras esta pestaña siga abierta.");
@@ -305,7 +316,12 @@ export function Advent() {
     <main className={`site ${access === "open" ? "" : "invite-site"}`}>
       <header className="masthead">
         <span className="wordmark"><span className="emblem" aria-hidden="true">✷</span> Diciembre contigo</span>
-        <span className="date-mark">1–25 DIC · 2026</span>
+        <div className="masthead-actions">
+          <span className="date-mark">1–25 DIC · 2026</span>
+          {access === "open" && <button type="button" className="button secondary home-button" disabled={leaving} onClick={returnToStart}>
+            {leaving ? "Volviendo…" : "Volver al inicio"}
+          </button>}
+        </div>
       </header>
       <section className="hero" aria-labelledby="hero-title">
         <div className="hero-copy">
@@ -335,14 +351,10 @@ export function Advent() {
           <div className="calendar-heading">
             <div>
               <h2 id="calendar-title">{calendar.preview ? "Vista previa de los regalos" : "Abre un regalo"}</h2>
-              <p>{calendar.preview ? `Las ${calendar.days} casillas están disponibles.`
-                : `${claims.filter((day) => day <= calendar.availableDays).length} de ${calendar.days} reclamados`}</p>
+              <p>{claims.filter((day) => day <= calendar.availableDays).length} de {calendar.days}
+                {calendar.preview ? " reclamados en la prueba" : " reclamados"}</p>
             </div>
-            {calendar.preview ? (
-              <button type="button" className="text-button preview-exit" disabled={leaving} onClick={leavePreview}>
-                {leaving ? "Saliendo…" : "Salir de la vista previa"}
-              </button>
-            ) : <div className="clock">
+            {!calendar.preview && <div className="clock">
               {remaining === null ? <strong>¡Feliz Navidad!</strong> : <>
                 <span>Día {calendar.availableDays + 1} · {remaining <= 0 ? "Abriendo…" : "Se abre en"}</span>
                 <strong aria-label={remaining <= 0 ? "Actualizando" : undefined}>{countdown(remaining)}</strong>
@@ -350,12 +362,12 @@ export function Advent() {
             </div>}
           </div>
           {statusError && <p className="message" role="alert">{statusError} <button className="text-button" onClick={refresh}>Reintentar</button></p>}
-          {!calendar.preview && storageError && <p className="message" role="status">{storageError}</p>}
+          {storageError && <p className="message" role="status">{storageError}</p>}
           <ol className="gift-grid">
             {Array.from({ length: calendar.days }, (_, index) => {
               const day = index + 1;
               const available = day <= calendar.availableDays;
-              const claimed = !calendar.preview && available && claims.includes(day);
+              const claimed = available && claims.includes(day);
               const state = claimed ? "Reclamado" : available ? "Disponible" : "Bloqueado";
               return (
                 <li key={day}>
@@ -373,8 +385,8 @@ export function Advent() {
           {!calendar.preview && <p className="timezone">Cada regalo se abre al mediodía, hora de Ciudad de México.</p>}
         </section>}
       {selected !== null && calendar && <GiftDialog key={selected} day={selected}
-        claimed={!calendar.preview && claims.includes(selected)}
-        onClose={closeGift} onClaim={calendar.preview ? undefined : claim} onUnauthorized={showInvite} />}
+        claimed={claims.includes(selected)}
+        onClose={closeGift} onClaim={claim} onUnauthorized={showInvite} />}
     </main>
   );
 }

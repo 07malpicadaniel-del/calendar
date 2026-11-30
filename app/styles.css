@@ -206,7 +206,8 @@ input {
 
 .text-button { background: transparent; color: inherit; text-decoration: underline; border: 0; }
 
-.preview-exit { color: var(--gold); flex-shrink: 0; }
+.masthead-actions { display: flex; gap: 1rem; align-items: center; }
+.home-button { font-size: .875rem; min-height: 44px; }
 
 body:has(dialog[open]) { overflow: hidden; }
 
@@ -414,6 +415,7 @@ body:has(dialog[open]) { overflow: hidden; }
 @media (max-width: 680px) {
   .site { width: calc(100% - 2rem); }
   .masthead { min-height: 58px; }
+  .masthead-actions:has(.home-button) .date-mark { display: none; }
   .wordmark { font-size: 1rem; }
   .date-mark { font-size: .75rem; letter-spacing: .06em; }
   .hero { grid-template-columns: 1fr; min-height: 0; }
