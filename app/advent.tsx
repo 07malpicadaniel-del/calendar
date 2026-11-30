@@ -80,7 +80,7 @@ function GiftDialog({ day, claimed, onClose, onClaim, onUnauthorized }: {
   day: number;
   claimed: boolean;
   onClose: () => void;
-  onClaim: (day: number) => void;
+  onClaim?: (day: number) => void;
   onUnauthorized: () => void;
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
@@ -146,12 +146,12 @@ function GiftDialog({ day, claimed, onClose, onClaim, onUnauthorized }: {
             <button className="button" onClick={() => setRevealed(true)}>{scene.action}</button>}
           {gift && (!scene || revealed) && <>
             <GiftContent gift={gift} day={day} />
-            <div className="claim-row">
+            {onClaim && <div className="claim-row">
               <button className="button" disabled={claimed} onClick={() => onClaim(day)}>
                 {claimed ? "✓ Reclamado" : "Reclamar regalo"}
               </button>
               {claimed && <span role="status" className="sr-only">Regalo reclamado</span>}
-            </div>
+            </div>}
           </>}
         </div>
       </div>
@@ -166,6 +166,7 @@ export function Advent() {
   const [statusError, setStatusError] = useState("");
   const [inviteError, setInviteError] = useState("");
   const [submitting, setSubmitting] = useState(false);
+  const [leaving, setLeaving] = useState(false);
   const [claims, setClaims] = useState<number[]>([]);
   const [storageError, setStorageError] = useState("");
   const [selected, setSelected] = useState<number | null>(null);
@@ -175,6 +176,7 @@ export function Advent() {
   const trigger = useRef<HTMLButtonElement>(null);
 
   const showInvite = useCallback(() => {
+    request.current?.abort();
     window.clearTimeout(refreshTimer.current);
     setSelected(null);
     setCalendar(null);
@@ -269,6 +271,20 @@ export function Advent() {
     }
   }
 
+  async function leavePreview() {
+    setLeaving(true);
+    try {
+      const response = await fetch("/api/access", { method: "DELETE" });
+      if (!response.ok) throw new Error();
+      showInvite();
+      window.requestAnimationFrame(() => document.getElementById("access-code")?.focus());
+    } catch {
+      setStatusError("No pudimos cerrar la vista previa. Inténtalo otra vez.");
+    } finally {
+      setLeaving(false);
+    }
+  }
+
   function claim(day: number) {
     const next = [...new Set([...claims, ...readClaims(), day])];
     setClaims(next);
@@ -318,23 +334,28 @@ export function Advent() {
         <section className="calendar" aria-labelledby="calendar-title">
           <div className="calendar-heading">
             <div>
-              <h2 id="calendar-title">Abre un regalo</h2>
-              <p>{claims.filter((day) => day <= calendar.availableDays).length} de {calendar.days} reclamados</p>
+              <h2 id="calendar-title">{calendar.preview ? "Vista previa de los regalos" : "Abre un regalo"}</h2>
+              <p>{calendar.preview ? `Las ${calendar.days} casillas están disponibles.`
+                : `${claims.filter((day) => day <= calendar.availableDays).length} de ${calendar.days} reclamados`}</p>
             </div>
-            <div className="clock">
+            {calendar.preview ? (
+              <button type="button" className="text-button preview-exit" disabled={leaving} onClick={leavePreview}>
+                {leaving ? "Saliendo…" : "Salir de la vista previa"}
+              </button>
+            ) : <div className="clock">
               {remaining === null ? <strong>¡Feliz Navidad!</strong> : <>
                 <span>Día {calendar.availableDays + 1} · {remaining <= 0 ? "Abriendo…" : "Se abre en"}</span>
                 <strong aria-label={remaining <= 0 ? "Actualizando" : undefined}>{countdown(remaining)}</strong>
               </>}
-            </div>
+            </div>}
           </div>
           {statusError && <p className="message" role="alert">{statusError} <button className="text-button" onClick={refresh}>Reintentar</button></p>}
-          {storageError && <p className="message" role="status">{storageError}</p>}
+          {!calendar.preview && storageError && <p className="message" role="status">{storageError}</p>}
           <ol className="gift-grid">
             {Array.from({ length: calendar.days }, (_, index) => {
               const day = index + 1;
               const available = day <= calendar.availableDays;
-              const claimed = available && claims.includes(day);
+              const claimed = !calendar.preview && available && claims.includes(day);
               const state = claimed ? "Reclamado" : available ? "Disponible" : "Bloqueado";
               return (
                 <li key={day}>
@@ -349,10 +370,11 @@ export function Advent() {
               );
             })}
           </ol>
-          <p className="timezone">Cada regalo se abre al mediodía, hora de Ciudad de México.</p>
+          {!calendar.preview && <p className="timezone">Cada regalo se abre al mediodía, hora de Ciudad de México.</p>}
         </section>}
-      {selected !== null && <GiftDialog key={selected} day={selected} claimed={claims.includes(selected)}
-        onClose={closeGift} onClaim={claim} onUnauthorized={showInvite} />}
+      {selected !== null && calendar && <GiftDialog key={selected} day={selected}
+        claimed={!calendar.preview && claims.includes(selected)}
+        onClose={closeGift} onClaim={calendar.preview ? undefined : claim} onUnauthorized={showInvite} />}
     </main>
   );
 }

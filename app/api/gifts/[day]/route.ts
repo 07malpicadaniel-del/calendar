@@ -2,7 +2,7 @@ import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { NextRequest, NextResponse } from "next/server";
 import gifts from "../../../../content/gifts.json";
-import { hasAccess, PRIVATE_HEADERS } from "../../../../lib/server/access";
+import { getRole, PRIVATE_HEADERS } from "../../../../lib/server/access";
 import { isUnlocked, isValidDay } from "../../../../lib/server/schedule";
 import type { Gift } from "../../../../lib/types";
 
@@ -11,7 +11,8 @@ export const runtime = "nodejs";
 const catalog = gifts as Gift[];
 
 export async function GET(request: NextRequest, context: RouteContext<"/api/gifts/[day]">) {
-  if (!hasAccess(request)) {
+  const role = getRole(request);
+  if (!role) {
     return NextResponse.json({ error: "Vuelve a introducir el código." }, { status: 401, headers: PRIVATE_HEADERS });
   }
 
@@ -21,7 +22,7 @@ export async function GET(request: NextRequest, context: RouteContext<"/api/gift
     return NextResponse.json({ error: "No encontramos esa casilla." }, { status: 404, headers: PRIVATE_HEADERS });
   }
 
-  if (!isUnlocked(day)) {
+  if (role === "guest" && !isUnlocked(day)) {
     return NextResponse.json({ error: "Este regalo todavía está cerrado." }, { status: 403, headers: PRIVATE_HEADERS });
   }
 

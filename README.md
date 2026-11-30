@@ -13,9 +13,13 @@ npm run dev
 
 Abre http://localhost:3000. El reloj del servidor rige incluso en desarrollo.
 
+## Vista previa
+
+Configura `ADVENT_PREVIEW_CODE` con un código distinto al de invitación. Introdúcelo en el mismo formulario para abrir la vista previa con las 25 casillas disponibles. Sus aperturas no afectan el progreso de la invitada. Usa «Salir de la vista previa» para volver a la pantalla de acceso.
+
 ## Vercel
 
-Importa el proyecto desde un repositorio privado con el preset Next.js y Node.js 24. Configura ambas variables de entorno para Production y, si quieres probar un despliegue previo, también para Preview. Despliega y comparte la URL y el código de invitación. La carpeta `content` contiene material personal y se distribuye solo en el servidor de la aplicación. Conserva el repositorio como privado.
+Importa el proyecto desde un repositorio privado con el preset Next.js y Node.js 24. Configura `ADVENT_ACCESS_CODE`, `ADVENT_SESSION_SECRET` y `ADVENT_PREVIEW_CODE` para Production y, si quieres probar un despliegue previo, también para Preview. Despliega y comparte la URL y el código de invitación. La carpeta `content` contiene material personal y se distribuye solo en el servidor de la aplicación. Conserva el repositorio como privado.
 
 Usa `npm run build` para verificar una compilación antes del despliegue. El estado de los reclamos vive en el navegador de la persona invitada.
 

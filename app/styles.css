@@ -206,6 +206,8 @@ input {
 
 .text-button { background: transparent; color: inherit; text-decoration: underline; border: 0; }
 
+.preview-exit { color: var(--gold); flex-shrink: 0; }
+
 body:has(dialog[open]) { overflow: hidden; }
 
 .gift-dialog {
@@ -422,7 +424,7 @@ body:has(dialog[open]) { overflow: hidden; }
   .gift-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .5rem; }
   .tile { min-height: 86px; padding: .56rem; }
   .tile-symbol { right: .45rem; font-size: 1rem; }
-  .calendar-heading { align-items: flex-start; }
+  .calendar-heading { align-items: flex-start; flex-wrap: wrap; }
   .clock { min-width: 0; padding-inline: .5rem; }
 }
 

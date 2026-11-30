@@ -10,10 +10,12 @@ export type Gift = Title & (
   | { kind: "quiz"; questions: { prompt: string; answer: string }[] }
 );
 
-export type Calendar = {
+export type Schedule = {
   year: number;
   days: number;
   availableDays: number;
   serverNow: number;
   nextUnlock: number | null;
 };
+
+export type Calendar = Schedule & { preview: boolean };

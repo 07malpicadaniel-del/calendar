@@ -1,4 +1,4 @@
-import type { Calendar } from "../types";
+import type { Schedule } from "../types";
 
 export const YEAR = 2026;
 export const DAYS = 25;
@@ -27,7 +27,7 @@ export function isUnlocked(day: number, now = Date.now()) {
   return isValidDay(day) && now >= unlockTimes[day - 1];
 }
 
-export function getCalendar(now = Date.now()): Calendar {
+export function getCalendar(now = Date.now()): Schedule {
   const nextIndex = unlockTimes.findIndex((unlock) => unlock > now);
 
   return {
