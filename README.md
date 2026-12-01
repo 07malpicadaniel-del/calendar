@@ -21,6 +21,8 @@ Configura `ADVENT_PREVIEW_CODE` con un código distinto al de invitación. Intro
 
 Importa el proyecto desde un repositorio privado con el preset Next.js y Node.js 24. Configura `ADVENT_ACCESS_CODE`, `ADVENT_SESSION_SECRET` y `ADVENT_PREVIEW_CODE` para Production y, si quieres probar un despliegue previo, también para Preview. Despliega y comparte la URL y el código de invitación. La carpeta `content` contiene material personal y se distribuye solo en el servidor de la aplicación. Conserva el repositorio como privado.
 
+Introduce en Vercel los valores de las variables sin comillas y usa códigos distintos para invitación y vista previa. El archivo `.env.local` solo configura esta copia del proyecto. Después de corregir las variables, crea un nuevo despliegue de Production y prueba ambos códigos en el dominio principal. «Ese código no coincide» indica que el despliegue no reconoce el valor. «El calendario todavía no está configurado» indica que falta el código de invitación o el secreto de sesión.
+
 Usa `npm run build` para verificar una compilación antes del despliegue. El estado de los reclamos vive en el navegador de la persona invitada.
 
 ## Editar regalos

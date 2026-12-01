@@ -1,19 +1,20 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
+import { useCallback, useEffect, useRef, useState, type CSSProperties, type FormEvent } from "react";
 import type { Calendar, Gift, Scene } from "../lib/types";
+import { giftArt } from "./gift-art";
 
 const CLAIMS = "adviento-2026-reclamos";
 const PREVIEW_CLAIMS = "adviento-2026-reclamos-prueba";
 const ornaments = ["✦", "❋", "✷", "❄", "✧"];
 
-const scenes: Record<Scene, { icon: string; heading: string; action: string }> = {
-  pajamas: { icon: "☾", heading: "Una noche acogedora", action: "Levantar la manta" },
-  zelda: { icon: "🍲", heading: "Junto a la fogata", action: "Abrir el recetario" },
-  pokemon: { icon: "✦", heading: "Un sobre misterioso", action: "Abrir el sobre" },
-  boots: { icon: "👣", heading: "Sigue las huellas", action: "Llegar a la caja" },
-  makeup: { icon: "✧", heading: "El estuche de Navidad", action: "Abrir el estuche" },
-  parcel: { icon: "✦", heading: "Una sorpresa escondida", action: "Ver la pista" },
+const scenes: Record<Scene, { heading: string; action: string }> = {
+  pajamas: { heading: "Una noche acogedora", action: "Levantar la manta" },
+  zelda: { heading: "Junto a la fogata", action: "Abrir el recetario" },
+  pokemon: { heading: "Un sobre misterioso", action: "Abrir el sobre" },
+  boots: { heading: "Sigue las huellas", action: "Llegar a la caja" },
+  makeup: { heading: "El estuche de Navidad", action: "Abrir el estuche" },
+  parcel: { heading: "Una sorpresa escondida", action: "Ver la pista" },
 };
 
 function readClaims(key: string): number[] {
@@ -91,6 +92,13 @@ function GiftDialog({ day, claimed, onClose, onClaim, onUnauthorized }: {
   const [attempt, setAttempt] = useState(0);
   const [revealed, setRevealed] = useState(false);
   const scene = gift?.kind === "gift" ? scenes[gift.scene] : null;
+  const art = giftArt[day - 1];
+  const artwork = {
+    "--gift-image": `url(/gift-backdrops/${art.image}.webp)`,
+    "--gift-accent": art.color,
+    "--gift-ink": art.ink,
+    "--gift-position": art.position,
+  } as CSSProperties;
 
   useEffect(() => {
     const modal = dialog.current;
@@ -127,17 +135,19 @@ function GiftDialog({ day, claimed, onClose, onClaim, onUnauthorized }: {
   }, [revealed]);
 
   return (
-    <dialog ref={dialog} aria-labelledby="gift-title"
-      className={`gift-dialog ${gift?.kind === "gift" ? "scene " + gift.scene : ""} ${revealed ? "revealed" : ""}`}
+    <dialog ref={dialog} aria-labelledby="gift-title" style={artwork}
+      className={`gift-dialog${scene && !revealed ? " scene" : ""}${revealed ? " revealed" : ""}`}
       onCancel={(event) => { event.preventDefault(); onClose(); }}>
       <div className="dialog-inner">
         <button type="button" className="close-button" aria-label="Volver al calendario" onClick={onClose}>×</button>
         <div className="gift-card">
-          {scene && <div className="scene-art" aria-hidden="true"><span>{scene.icon}</span></div>}
-          <p className="eyebrow">{day} de diciembre</p>
-          <h2 id="gift-title" ref={title} tabIndex={-1}>
-            {gift ? (scene && !revealed ? scene.heading : gift.title) : "Tu regalo"}
-          </h2>
+          <header className="gift-heading">
+            <span className="gift-seal" aria-hidden="true">{art.motif}</span>
+            <p className="eyebrow">{day} de diciembre</p>
+            <h2 id="gift-title" ref={title} tabIndex={-1}>
+              {gift ? (scene && !revealed ? scene.heading : gift.title) : "Tu regalo"}
+            </h2>
+          </header>
           {!gift && !error && <p role="status">Buscando tu sorpresa…</p>}
           {error && <>
             <p role="alert">{error}</p>
@@ -145,7 +155,7 @@ function GiftDialog({ day, claimed, onClose, onClaim, onUnauthorized }: {
           </>}
           {gift && scene && !revealed &&
             <button className="button" onClick={() => setRevealed(true)}>{scene.action}</button>}
-          {gift && (!scene || revealed) && <>
+          {gift && (!scene || revealed) && <div className="gift-detail">
             <GiftContent gift={gift} day={day} />
             <div className="claim-row">
               <button className="button" disabled={claimed} onClick={() => onClaim(day)}>
@@ -153,7 +163,7 @@ function GiftDialog({ day, claimed, onClose, onClaim, onUnauthorized }: {
               </button>
               {claimed && <span role="status" className="sr-only">Regalo reclamado</span>}
             </div>
-          </>}
+          </div>}
         </div>
       </div>
     </dialog>
@@ -198,7 +208,7 @@ export function Advent() {
       const response = await fetch("/api/calendar", { cache: "no-store", signal: controller.signal });
       if (response.status === 401) {
         showInvite();
-        return;
+        return "unauthorized";
       }
       if (!response.ok) throw new Error("Estado del calendario no disponible");
       const result: Calendar = await response.json();
@@ -267,11 +277,13 @@ export function Advent() {
         body: JSON.stringify({ code }),
       });
       if (!response.ok) {
-        const data = await response.json();
-        setInviteError(data.error);
+        const data = await response.json().catch(() => null);
+        setInviteError(data?.error || "No pudimos validar el código. Inténtalo otra vez.");
         return;
       }
-      await refresh();
+      if (await refresh() === "unauthorized") {
+        setInviteError("El código es válido, pero no pudimos guardar tu sesión. Abre el enlace directamente en el navegador y revisa que permita cookies.");
+      }
     } catch {
       setInviteError("No pudimos conectar. Inténtalo otra vez.");
     } finally {
@@ -356,11 +368,12 @@ export function Advent() {
             </div>
             {!calendar.preview && <div className="clock">
               {remaining === null ? <strong>¡Feliz Navidad!</strong> : <>
-                <span>Día {calendar.availableDays + 1} · {remaining <= 0 ? "Abriendo…" : "Se abre en"}</span>
+                <span>{calendar.availableDays + 1} de diciembre · {remaining <= 0 ? "Abriendo…" : "Se abre en"}</span>
                 <strong aria-label={remaining <= 0 ? "Actualizando" : undefined}>{countdown(remaining)}</strong>
               </>}
             </div>}
           </div>
+          {!calendar.preview && <p className="timezone">Desde el 1 de diciembre, se abre un regalo nuevo cada día a las 12:00 p. m. de Ciudad de México. Puedes volver a abrir los anteriores.</p>}
           {statusError && <p className="message" role="alert">{statusError} <button className="text-button" onClick={refresh}>Reintentar</button></p>}
           {storageError && <p className="message" role="status">{storageError}</p>}
           <ol className="gift-grid">
@@ -382,7 +395,6 @@ export function Advent() {
               );
             })}
           </ol>
-          {!calendar.preview && <p className="timezone">Cada regalo se abre al mediodía, hora de Ciudad de México.</p>}
         </section>}
       {selected !== null && calendar && <GiftDialog key={selected} day={selected}
         claimed={claims.includes(selected)}

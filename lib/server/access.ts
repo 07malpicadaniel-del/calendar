@@ -8,7 +8,7 @@ export const MAX_AGE = 60 * 60 * 24 * 90;
 export const PRIVATE_HEADERS = { "Cache-Control": "private, no-store" };
 
 export function configured() {
-  return Boolean(process.env.ADVENT_ACCESS_CODE && process.env.ADVENT_SESSION_SECRET);
+  return Boolean(codeFor("guest")?.trim() && process.env.ADVENT_SESSION_SECRET?.trim());
 }
 
 function same(left: string, right: string) {
@@ -30,9 +30,9 @@ function signature(expires: string, role: Role, code: string) {
 export function roleForCode(code: string): Role | null {
   if (!configured()) return null;
   const guestCode = codeFor("guest");
-  if (guestCode && same(code, guestCode)) return "guest";
+  if (guestCode && same(code, guestCode.trim())) return "guest";
   const previewCode = codeFor("preview");
-  if (previewCode && same(code, previewCode)) return "preview";
+  if (previewCode?.trim() && same(code, previewCode.trim())) return "preview";
   return null;
 }
 
