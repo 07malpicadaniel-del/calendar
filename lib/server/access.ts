@@ -1,57 +1,71 @@
 import { createHash, createHmac, timingSafeEqual } from "node:crypto";
 import type { NextRequest } from "next/server";
 
-type Role = "guest" | "preview";
+export type Role = "guest" | "preview";
 
 export const COOKIE = "advent_access";
 export const MAX_AGE = 60 * 60 * 24 * 90;
 export const PRIVATE_HEADERS = { "Cache-Control": "private, no-store" };
-
-export function configured() {
-  return Boolean(codeFor("guest")?.trim() && process.env.ADVENT_SESSION_SECRET?.trim());
-}
 
 function same(left: string, right: string) {
   const hash = (value: string) => createHash("sha256").update(value).digest();
   return timingSafeEqual(hash(left), hash(right));
 }
 
-function codeFor(role: Role) {
-  return role === "preview" ? process.env.ADVENT_PREVIEW_CODE : process.env.ADVENT_ACCESS_CODE;
+function previewCode() {
+  return process.env.ADVENT_PREVIEW_CODE?.trim() || null;
 }
 
-function signature(expires: string, role: Role, code: string) {
-  const purpose = role === "preview" ? "advent-preview" : "advent";
-  return createHmac("sha256", process.env.ADVENT_SESSION_SECRET!)
-    .update(`${purpose}:${expires}:${code}`)
+function sessionSecret() {
+  const configured = process.env.ADVENT_SESSION_SECRET?.trim();
+  if (configured) return configured;
+  const code = previewCode();
+  if (!code) return null;
+  return createHash("sha256").update(`advent-preview-secret:${code}`).digest("hex");
+}
+
+export function previewConfigured() {
+  return Boolean(previewCode() && sessionSecret());
+}
+
+function signature(expires: string, code: string) {
+  const secret = sessionSecret();
+  if (!secret) return null;
+  return createHmac("sha256", secret)
+    .update(`advent-preview:${expires}:${code}`)
     .digest("base64url");
 }
 
-export function roleForCode(code: string): Role | null {
-  if (!configured()) return null;
-  const guestCode = codeFor("guest");
-  if (guestCode && same(code, guestCode.trim())) return "guest";
-  const previewCode = codeFor("preview");
-  if (previewCode?.trim() && same(code, previewCode.trim())) return "preview";
-  return null;
+export function isPreviewCode(code: string): boolean {
+  const expected = previewCode();
+  return Boolean(expected && same(code.trim(), expected));
 }
 
-export function createSession(role: Role) {
+export function createPreviewSession(): string | null {
+  const code = previewCode();
+  if (!code) return null;
   const expires = String(Math.floor(Date.now() / 1000) + MAX_AGE);
-  const session = `${expires}.${signature(expires, role, codeFor(role)!)}`;
-  return role === "preview" ? `preview.${session}` : session;
+  const signed = signature(expires, code);
+  if (!signed) return null;
+  return `preview.${expires}.${signed}`;
 }
 
-export function getRole(request: NextRequest): Role | null {
+export function getRole(request: NextRequest): Role {
   const value = request.cookies.get(COOKIE)?.value;
-  if (!configured() || !value) return null;
+  const code = previewCode();
+  if (!value || !code || !value.startsWith("preview.")) return "guest";
 
-  const role = value.startsWith("preview.") ? "preview" : "guest";
-  const session = role === "preview" ? value.slice("preview.".length) : value;
-  const code = codeFor(role);
+  const session = value.slice("preview.".length);
   const [expires, signed, extra] = session.split(".");
-  if (extra !== undefined || !/^\d{10}$/.test(expires) || !signed || !code ||
-      Number(expires) <= Math.floor(Date.now() / 1000)) return null;
+  if (
+    extra !== undefined ||
+    !/^\d{10}$/.test(expires) ||
+    !signed ||
+    Number(expires) <= Math.floor(Date.now() / 1000)
+  ) {
+    return "guest";
+  }
 
-  return same(signed, signature(expires, role, code)) ? role : null;
+  const expected = signature(expires, code);
+  return expected && same(signed, expected) ? "preview" : "guest";
 }

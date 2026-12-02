@@ -7,14 +7,12 @@ import { isUnlocked, isValidDay } from "../../../../lib/server/schedule";
 import type { Gift } from "../../../../lib/types";
 
 export const runtime = "nodejs";
+export const dynamic = "force-dynamic";
 
 const catalog = gifts as Gift[];
 
 export async function GET(request: NextRequest, context: RouteContext<"/api/gifts/[day]">) {
   const role = getRole(request);
-  if (!role) {
-    return NextResponse.json({ error: "Vuelve a introducir el código." }, { status: 401, headers: PRIVATE_HEADERS });
-  }
 
   const { day: parameter } = await context.params;
   const day = Number(parameter);

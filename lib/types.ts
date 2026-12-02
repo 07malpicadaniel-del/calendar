@@ -15,6 +15,7 @@ export type Schedule = {
   days: number;
   availableDays: number;
   serverNow: number;
+  firstUnlock: number;
   nextUnlock: number | null;
 };
 

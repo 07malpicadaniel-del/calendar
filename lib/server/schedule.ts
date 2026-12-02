@@ -12,7 +12,8 @@ const localTime = new Intl.DateTimeFormat("en-GB", {
 });
 
 const utcNoon = Date.UTC(YEAR, 11, 1, 12);
-const firstUnlock = utcNoon + (12 - Number(localTime.format(utcNoon))) * 3_600_000;
+const localHour = Number(localTime.formatToParts(utcNoon).find(({ type }) => type === "hour")?.value ?? "6");
+export const firstUnlock = utcNoon + (12 - localHour) * 3_600_000;
 const unlockTimes = Array.from({ length: DAYS }, (_, index) => firstUnlock + index * DAY_MS);
 
 export function isValidDay(day: number) {
@@ -31,6 +32,7 @@ export function getCalendar(now = Date.now()): Schedule {
     days: DAYS,
     availableDays: nextIndex === -1 ? DAYS : nextIndex,
     serverNow: now,
+    firstUnlock,
     nextUnlock: nextIndex === -1 ? null : unlockTimes[nextIndex],
   };
 }

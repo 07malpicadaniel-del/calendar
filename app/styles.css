@@ -97,27 +97,31 @@ h1, h2 { font-family: var(--serif); font-weight: 400; }
   justify-content: space-between;
   align-items: center;
   gap: 1rem;
-  padding-bottom: 1.25rem;
+  padding-bottom: .85rem;
 }
 
 .calendar h2, .invite h2 { font-size: clamp(1.8rem, 5vw, 2.8rem); line-height: 1.1; letter-spacing: -.04em; }
 .calendar-heading p, .timezone { color: var(--soft); font-size: .9rem; margin-top: .35rem; }
 
 .clock {
-  min-width: 10rem;
-  padding: .45rem .8rem;
+  min-width: 14.5rem;
+  padding: .65rem 1.05rem;
   display: flex;
   flex-direction: column;
   align-items: center;
+  gap: .15rem;
   text-align: center;
-  border: 1px solid var(--line);
-  border-radius: .5rem;
+  background: #1b3b3088;
+  border: 1px solid #c4a36f66;
+  border-radius: .6rem;
   color: var(--gold);
 }
 
-.clock span { color: var(--soft); font-size: .875rem; }
+.clock-label { color: var(--paper); font-size: .82rem; font-weight: 500; }
 
-.clock strong { font-size: 1.12rem; font-weight: 600; font-variant-numeric: tabular-nums; }
+.clock-time { font-size: 1.35rem; line-height: 1.2; font-weight: 650; font-variant-numeric: tabular-nums; letter-spacing: .02em; }
+
+.clock-note { color: var(--soft); font-size: .78rem; }
 
 .gift-grid {
   display: grid;
@@ -142,17 +146,26 @@ h1, h2 { font-family: var(--serif); font-weight: 400; }
   background: #25463870;
   color: var(--paper);
   text-align: left;
+  transition: border-color .15s ease, background-color .15s ease;
 }
 
 .tile-symbol { position: absolute; top: .45rem; right: .65rem; color: var(--gold); font-size: 1.35rem; }
 
 .tile-day { font: clamp(1.9rem, 4vw, 3.15rem)/1 var(--serif); margin-top: .3rem; }
 
-.tile-state { font-size: .875rem; color: var(--soft); margin-top: .35rem; }
+.tile-state { font-size: .875rem; color: var(--soft); margin-top: .35rem; font-variant-numeric: tabular-nums; }
 
 .tile.locked { color: #c0c6ad; }
 
 .tile.locked .tile-symbol { color: #b5a078; }
+
+.tile.next-day {
+  background: #2b4c3e8c;
+  border-color: #efc37880;
+  color: var(--paper);
+}
+
+.tile.next-day .tile-state { color: var(--gold); font-weight: 500; }
 
 .tile.available { background: #385344; border-color: #c4a36f; }
 
@@ -162,9 +175,13 @@ h1, h2 { font-family: var(--serif); font-weight: 400; }
 
 .tile.final-day .tile-state { color: #f6d4c2; }
 
+.tile.final-day.next-day { border-color: var(--gold); }
+
 .tile:not(:disabled):hover { border-color: var(--gold); background: #486453; }
 
-.timezone { margin-top: 1rem; }
+.tile.final-day:not(:disabled):hover { background: #773945; }
+
+.timezone { margin: 0 0 1.25rem; }
 
 .invite { padding: 1.65rem 0 2.5rem; }
 
@@ -339,6 +356,12 @@ body:has(dialog[open]) { overflow: hidden; }
   object-fit: contain;
 }
 
+.photo-error {
+  display: grid;
+  justify-items: center;
+  gap: .75rem;
+}
+
 .voucher {
   display: inline-flex;
   align-items: center;
@@ -391,8 +414,9 @@ body:has(dialog[open]) { overflow: hidden; }
   .gift-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .5rem; }
   .tile { min-height: 86px; padding: .56rem; }
   .tile-symbol { right: .45rem; font-size: 1rem; }
-  .calendar-heading { align-items: flex-start; flex-wrap: wrap; }
-  .clock { min-width: 0; padding-inline: .5rem; }
+  .tile-state { font-size: .78rem; }
+  .calendar-heading { align-items: stretch; flex-direction: column; }
+  .clock { min-width: 0; width: 100%; padding-inline: .75rem; }
 }
 
 @media (max-width: 350px) {
