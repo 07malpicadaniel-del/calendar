@@ -88,9 +88,10 @@ h1, h2 { font-family: var(--serif); font-weight: 400; }
   mask-image: radial-gradient(ellipse 65% 65% at 53% 50%, #000 44%, transparent 81%);
 }
 
-.calendar, .invite { border-top: 1px solid var(--line); }
-
-.calendar { padding: 1.65rem 0 2rem; }
+.calendar {
+  border-top: 1px solid var(--line);
+  padding: 1.65rem 0 2rem;
+}
 
 .calendar-heading {
   display: flex;
@@ -100,7 +101,7 @@ h1, h2 { font-family: var(--serif); font-weight: 400; }
   padding-bottom: .85rem;
 }
 
-.calendar h2, .invite h2 { font-size: clamp(1.8rem, 5vw, 2.8rem); line-height: 1.1; letter-spacing: -.04em; }
+.calendar h2 { font-size: clamp(1.8rem, 5vw, 2.8rem); line-height: 1.1; letter-spacing: -.04em; }
 .calendar-heading p, .timezone { color: var(--soft); font-size: .9rem; margin-top: .35rem; }
 
 .clock {
@@ -183,12 +184,6 @@ h1, h2 { font-family: var(--serif); font-weight: 400; }
 
 .timezone { margin: 0 0 1.25rem; }
 
-.invite { padding: 1.65rem 0 2.5rem; }
-
-.invite h2 { margin-bottom: 1rem; }
-
-.invite-controls { display: flex; gap: .65rem; align-items: stretch; margin-top: .35rem; width: min(100%, 380px); }
-
 input {
   min-width: 0;
   width: 100%;
@@ -222,9 +217,6 @@ input {
 .message { margin: .75rem 0; color: #ffd5c1; }
 
 .text-button { background: transparent; color: inherit; text-decoration: underline; border: 0; }
-
-.masthead-actions { display: flex; gap: 1rem; align-items: center; }
-.home-button { font-size: .875rem; min-height: 44px; }
 
 body:has(dialog[open]) { overflow: hidden; }
 
@@ -403,7 +395,6 @@ body:has(dialog[open]) { overflow: hidden; }
 @media (max-width: 680px) {
   .site { width: calc(100% - 2rem); }
   .masthead { min-height: 58px; }
-  .masthead-actions:has(.home-button) .date-mark { display: none; }
   .wordmark { font-size: 1rem; }
   .date-mark { font-size: .75rem; letter-spacing: .06em; }
   .hero { grid-template-columns: 1fr; min-height: 0; }
@@ -422,5 +413,4 @@ body:has(dialog[open]) { overflow: hidden; }
 @media (max-width: 350px) {
   .gift-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .calendar-heading { flex-wrap: wrap; }
-  .invite-controls { flex-wrap: wrap; }
 }

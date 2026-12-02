@@ -1,11 +1,10 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState, type CSSProperties, type FormEvent } from "react";
+import { useCallback, useEffect, useRef, useState, type CSSProperties } from "react";
 import type { Calendar, Gift, Scene } from "../lib/types";
 import { giftArt } from "./gift-art";
 
 const CLAIMS = "adviento-2026-reclamos";
-const PREVIEW_CLAIMS = "adviento-2026-reclamos-prueba";
 const DAY_MS = 24 * 60 * 60 * 1000;
 const ornaments = ["✦", "❋", "✷", "❄", "✧"];
 
@@ -56,11 +55,9 @@ function lockedLabel(day: number, calendar: Calendar, nowMs: number, remaining: 
   if (day === calendar.availableDays + 1 && remaining !== null) {
     return remaining <= 0 ? "Abriendo…" : formatCountdownTile(remaining);
   }
-  const firstMidnight = calendar.firstUnlock - 12 * 3_600_000;
-  const currentDayIndex = Math.floor((nowMs - firstMidnight) / DAY_MS);
+  const currentDayIndex = Math.floor((nowMs - calendar.firstUnlock) / DAY_MS);
   const daysUntil = (day - 1) - currentDayIndex;
-  if (daysUntil <= 0) return "Hoy · 12 p. m.";
-  if (daysUntil === 1) return "Mañana";
+  if (daysUntil <= 1) return "Mañana";
   return `En ${daysUntil} días`;
 }
 
@@ -221,17 +218,11 @@ function GiftDialog({ day, claimed, onClose, onClaim }: {
   );
 }
 
-export function Advent() {
-  const [calendar, setCalendar] = useState<Calendar | null>(null);
-  const [nowMs, setNowMs] = useState<number>(0);
+export function Advent({ initialCalendar }: { initialCalendar: Calendar }) {
+  const [calendar, setCalendar] = useState<Calendar>(initialCalendar);
+  const [nowMs, setNowMs] = useState<number>(initialCalendar.serverNow);
   const [statusError, setStatusError] = useState("");
-  const [previewPrompt, setPreviewPrompt] = useState(false);
-  const [previewError, setPreviewError] = useState("");
-  const [submitting, setSubmitting] = useState(false);
-  const [leaving, setLeaving] = useState(false);
-  const [guestClaims, setGuestClaims] = useState<number[]>([]);
-  const [previewClaims, setPreviewClaims] = useState<number[]>([]);
-  const claims = calendar?.preview ? previewClaims : guestClaims;
+  const [claims, setClaims] = useState<number[]>([]);
   const [storageError, setStorageError] = useState("");
   const [selected, setSelected] = useState<number | null>(null);
   const clockOffset = useRef(0);
@@ -255,7 +246,6 @@ export function Advent() {
       setCalendar(result);
       setNowMs(result.serverNow);
       setStatusError("");
-      if (result.preview) setPreviewPrompt(false);
       if (result.nextUnlock !== null) {
         const delay = Math.min(Math.max(result.nextUnlock - result.serverNow + 250, 500), 2_147_483_647);
         refreshTimer.current = window.setTimeout(refreshStatus, delay);
@@ -263,22 +253,19 @@ export function Advent() {
       return result;
     } catch {
       if (controller.signal.aborted) return;
-      setStatusError("No pudimos conectar con el calendario.");
+      setStatusError("No pudimos actualizar el reloj del calendario.");
       refreshTimer.current = window.setTimeout(refreshStatus, 15000);
       return null;
     }
   }, []);
 
   useEffect(() => {
-    const params = new URLSearchParams(window.location.search);
-    if (params.has("vista-previa")) setPreviewPrompt(true);
+    clockOffset.current = initialCalendar.serverNow - Date.now();
     void refresh();
-    setGuestClaims(readClaims(CLAIMS));
-    setPreviewClaims(readClaims(PREVIEW_CLAIMS));
+    setClaims(readClaims(CLAIMS));
     const syncClaims = (event: StorageEvent) => {
       if (event.storageArea !== window.localStorage) return;
-      if (event.key === CLAIMS || event.key === null) setGuestClaims(readClaims(CLAIMS));
-      if (event.key === PREVIEW_CLAIMS || event.key === null) setPreviewClaims(readClaims(PREVIEW_CLAIMS));
+      if (event.key === CLAIMS || event.key === null) setClaims(readClaims(CLAIMS));
     };
     window.addEventListener("storage", syncClaims);
     return () => {
@@ -286,7 +273,7 @@ export function Advent() {
       window.clearTimeout(refreshTimer.current);
       window.removeEventListener("storage", syncClaims);
     };
-  }, [refresh]);
+  }, [initialCalendar.serverNow, refresh]);
 
   useEffect(() => {
     const resume = () => { if (!document.hidden) void refresh(); };
@@ -303,7 +290,7 @@ export function Advent() {
   }, [refresh]);
 
   useEffect(() => {
-    if (calendar?.nextUnlock == null) return;
+    if (calendar.nextUnlock == null) return;
     const unlock = calendar.nextUnlock;
     const interval = window.setInterval(() => {
       const estimatedNow = Date.now() + clockOffset.current;
@@ -316,63 +303,12 @@ export function Advent() {
     return () => window.clearInterval(interval);
   }, [calendar, refresh]);
 
-  async function enterPreview(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    setSubmitting(true);
-    setPreviewError("");
-    const code = new FormData(event.currentTarget).get("code");
-    try {
-      const response = await fetch("/api/access", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ code }),
-      });
-      if (!response.ok) {
-        const data = await response.json().catch(() => null);
-        setPreviewError(data?.error || "No pudimos validar el código. Inténtalo otra vez.");
-        return;
-      }
-      const next = await refresh();
-      if (!next?.preview) {
-        setPreviewError("El código es válido, pero no pudimos guardar tu sesión. Revisa que tu navegador permita cookies.");
-      } else {
-        window.history.replaceState(null, "", window.location.pathname);
-      }
-    } catch {
-      setPreviewError("No pudimos conectar. Inténtalo otra vez.");
-    } finally {
-      setSubmitting(false);
-    }
-  }
-
-  async function exitPreview() {
-    setLeaving(true);
-    try {
-      const response = await fetch("/api/access", { method: "DELETE" });
-      if (!response.ok) throw new Error();
-      setSelected(null);
-      await refresh();
-    } catch {
-      setStatusError("No pudimos salir de la vista previa. Inténtalo otra vez.");
-    } finally {
-      setLeaving(false);
-    }
-  }
-
-  function closePreviewPrompt() {
-    setPreviewPrompt(false);
-    setPreviewError("");
-    window.history.replaceState(null, "", window.location.pathname);
-  }
-
   function claim(day: number) {
-    if (!calendar || day > calendar.availableDays) return;
-    const key = calendar.preview ? PREVIEW_CLAIMS : CLAIMS;
-    const next = [...new Set([...claims, ...readClaims(key), day])];
-    const setClaims = calendar.preview ? setPreviewClaims : setGuestClaims;
+    if (day > calendar.availableDays) return;
+    const next = [...new Set([...claims, ...readClaims(CLAIMS), day])];
     setClaims(next);
     try {
-      localStorage.setItem(key, JSON.stringify(next));
+      localStorage.setItem(CLAIMS, JSON.stringify(next));
       setStorageError("");
     } catch {
       setStorageError("El navegador no pudo guardar tu progreso. Se conservará mientras esta pestaña siga abierta.");
@@ -384,21 +320,14 @@ export function Advent() {
     window.requestAnimationFrame(() => trigger.current?.focus());
   }
 
-  const remaining = calendar?.nextUnlock != null ? calendar.nextUnlock - nowMs : null;
-  const claimedCount = calendar ? claims.filter((day) => day <= calendar.availableDays).length : 0;
+  const remaining = calendar.nextUnlock != null ? calendar.nextUnlock - nowMs : null;
+  const claimedCount = claims.filter((day) => day <= calendar.availableDays).length;
 
   return (
     <main className="site">
       <header className="masthead">
         <span className="wordmark"><span className="emblem" aria-hidden="true">✷</span> Diciembre contigo</span>
-        <div className="masthead-actions">
-          <span className="date-mark">1–25 DIC · 2026</span>
-          {calendar?.preview && (
-            <button type="button" className="button secondary home-button" disabled={leaving} onClick={exitPreview}>
-              {leaving ? "Saliendo…" : "Salir de vista previa"}
-            </button>
-          )}
-        </div>
+        <span className="date-mark">1–25 DIC · 2026</span>
       </header>
       <section className="hero" aria-labelledby="hero-title">
         <div className="hero-copy">
@@ -408,105 +337,77 @@ export function Advent() {
         </div>
         <div className="hero-art" aria-hidden="true" />
       </section>
-      {previewPrompt && !calendar?.preview && (
-        <section className="invite" aria-labelledby="invite-title">
-          <h2 id="invite-title">Vista previa privada</h2>
-          <form onSubmit={enterPreview}>
-            <label htmlFor="access-code">Código de vista previa</label>
-            <div className="invite-controls">
-              <input id="access-code" name="code" type="password" autoComplete="current-password" required maxLength={128} />
-              <button className="button" disabled={submitting}>{submitting ? "Abriendo…" : "Entrar"}</button>
-              <button type="button" className="button secondary" onClick={closePreviewPrompt}>Cancelar</button>
-            </div>
-            {previewError && <p className="message" role="alert">{previewError}</p>}
-          </form>
-        </section>
-      )}
-      {!calendar && (
-        <section className="invite" aria-live="polite">
-          <p role="status">Preparando tu calendario…</p>
-          {statusError && <p className="message" role="alert">{statusError} <button type="button" className="text-button" onClick={refresh}>Reintentar</button></p>}
-        </section>
-      )}
-      {calendar && (
-        <section className="calendar" aria-labelledby="calendar-title">
-          <div className="calendar-heading">
-            <div>
-              <h2 id="calendar-title">{calendar.preview ? "Vista previa de los regalos" : "Abre un regalo"}</h2>
-              <p>
-                {claimedCount} de {calendar.days}
-                {calendar.preview
-                  ? " reclamados en la prueba"
-                  : ` reclamados · ${calendar.availableDays === 1 ? "1 regalo disponible" : `${calendar.availableDays} regalos disponibles`}`}
-              </p>
-            </div>
-            {!calendar.preview && (
-              <div className="clock">
-                {remaining === null ? (
-                  <>
-                    <span className="clock-label">25 de diciembre</span>
-                    <strong className="clock-time">¡Feliz Navidad!</strong>
-                    <span className="clock-note">Todos los regalos están abiertos</span>
-                  </>
-                ) : (
-                  <>
-                    <span className="clock-label">
-                      {calendar.availableDays === 0 ? "Primer regalo" : "Siguiente regalo"} · {calendar.availableDays + 1} de diciembre
-                    </span>
-                    <strong className="clock-time" aria-label={remaining <= 0 ? "Actualizando" : undefined}>
-                      {remaining <= 0 ? "Abriendo…" : formatCountdownLong(remaining)}
-                    </strong>
-                    <span className="clock-note">Se desbloquea a las 12:00 p. m. (CDMX)</span>
-                  </>
-                )}
-              </div>
+      <section className="calendar" aria-labelledby="calendar-title">
+        <div className="calendar-heading">
+          <div>
+            <h2 id="calendar-title">Abre un regalo</h2>
+            <p>
+              {claimedCount} de {calendar.days} reclamados ·{" "}
+              {calendar.availableDays === 1 ? "1 regalo disponible" : `${calendar.availableDays} regalos disponibles`}
+            </p>
+          </div>
+          <div className="clock">
+            {remaining === null ? (
+              <>
+                <span className="clock-label">25 de diciembre</span>
+                <strong className="clock-time">¡Feliz Navidad!</strong>
+                <span className="clock-note">Todos los regalos están abiertos</span>
+              </>
+            ) : (
+              <>
+                <span className="clock-label">
+                  {calendar.availableDays === 0 ? "Primer regalo" : "Siguiente regalo"} · {calendar.availableDays + 1} de diciembre
+                </span>
+                <strong className="clock-time" aria-label={remaining <= 0 ? "Actualizando" : undefined}>
+                  {remaining <= 0 ? "Abriendo…" : formatCountdownLong(remaining)}
+                </strong>
+                <span className="clock-note">Se desbloquea a medianoche (CDMX)</span>
+              </>
             )}
           </div>
-          {!calendar.preview && (
-            <p className="timezone">
-              Desde el 1 de diciembre se abre un regalo nuevo cada día a las 12:00 p. m. hora de Ciudad de México. Puedes volver a abrir los anteriores cuando quieras.
-            </p>
-          )}
-          {statusError && <p className="message" role="alert">{statusError} <button type="button" className="text-button" onClick={refresh}>Reintentar</button></p>}
-          {storageError && <p className="message" role="status">{storageError}</p>}
-          <ol className="gift-grid">
-            {Array.from({ length: calendar.days }, (_, index) => {
-              const day = index + 1;
-              const available = day <= calendar.availableDays;
-              const claimed = available && claims.includes(day);
-              const isNext = !calendar.preview && !available && day === calendar.availableDays + 1;
-              const state = claimed
-                ? "Reclamado"
-                : available
-                  ? "Disponible"
-                  : lockedLabel(day, calendar, nowMs, remaining);
-              const ariaState = claimed
-                ? "Reclamado"
-                : available
-                  ? "Disponible"
-                  : isNext && remaining !== null
-                    ? `Bloqueado, se abre en ${formatCountdownLong(remaining)}`
-                    : `Bloqueado, ${state.toLowerCase()}`;
-              return (
-                <li key={day}>
-                  <button
-                    type="button"
-                    className={`tile ${claimed ? "claimed" : available ? "available" : "locked"}${isNext ? " next-day" : ""}${day === 25 ? " final-day" : ""}`}
-                    disabled={!available}
-                    aria-label={`${day} de diciembre, ${ariaState}`}
-                    onClick={(event) => { trigger.current = event.currentTarget; setSelected(day); }}
-                  >
-                    <span className="tile-symbol" aria-hidden="true">{claimed ? "✓" : ornaments[index % ornaments.length]}</span>
-                    <span className="tile-day">{String(day).padStart(2, "0")}</span>
-                    <span className="tile-state">{state}</span>
-                  </button>
-                </li>
-              );
-            })}
-          </ol>
-        </section>
-      )}
-      {selected !== null && calendar && (
+        </div>
+        <p className="timezone">
+          Cada día de diciembre, del 1 al 25, se abre un regalo nuevo a medianoche (hora de Ciudad de México). Puedes volver a abrir los anteriores cuando quieras.
+        </p>
+        {statusError && <p className="message" role="alert">{statusError} <button type="button" className="text-button" onClick={refresh}>Reintentar</button></p>}
+        {storageError && <p className="message" role="status">{storageError}</p>}
+        <ol className="gift-grid">
+          {Array.from({ length: calendar.days }, (_, index) => {
+            const day = index + 1;
+            const available = day <= calendar.availableDays;
+            const claimed = available && claims.includes(day);
+            const isNext = !available && day === calendar.availableDays + 1;
+            const state = claimed
+              ? "Reclamado"
+              : available
+                ? "Disponible"
+                : lockedLabel(day, calendar, nowMs, remaining);
+            const ariaState = claimed
+              ? "Reclamado"
+              : available
+                ? "Disponible"
+                : isNext && remaining !== null
+                  ? `Bloqueado, se abre en ${formatCountdownLong(remaining)}`
+                  : `Bloqueado, ${state.toLowerCase()}`;
+            return (
+              <li key={day}>
+                <button
+                  type="button"
+                  className={`tile ${claimed ? "claimed" : available ? "available" : "locked"}${isNext ? " next-day" : ""}${day === 25 ? " final-day" : ""}`}
+                  disabled={!available}
+                  aria-label={`${day} de diciembre, ${ariaState}`}
+                  onClick={(event) => { trigger.current = event.currentTarget; setSelected(day); }}
+                >
+                  <span className="tile-symbol" aria-hidden="true">{claimed ? "✓" : ornaments[index % ornaments.length]}</span>
+                  <span className="tile-day">{String(day).padStart(2, "0")}</span>
+                  <span className="tile-state">{state}</span>
+                </button>
+              </li>
+            );
+          })}
+        </ol>
+      </section>
+      {selected !== null && (
         <GiftDialog
           key={selected}
           day={selected}
